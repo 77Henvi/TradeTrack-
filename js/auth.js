@@ -6,17 +6,28 @@ async function initAuth() {
   }
 
   const { data: { session } } = await sb.auth.getSession();
-  if (session?.user) {
-    currentUser = session.user;
-    showApp();
-  } else {
-    showAuthScreen();
+  if (IS_RECOVERY_LINK && session?.user) showRecoveryForm();   // came from the "reset password" email
+  handleSession(session);
+  if (AUTH_LINK_ERROR && !session?.user) {
+    authError(t('auth.errLink'));
+    history.replaceState(null, '', location.pathname + location.search);   // don't repeat the message after a reload
   }
-  sb.auth.onAuthStateChange((_event, session) => {
-    currentUser = session?.user || null;
-    if (currentUser) showApp();
-    else showAuthScreen();
-  });
+  sb.auth.onAuthStateChange((_event, session) => handleSession(session));
+}
+
+// Supabase fires auth events on token refresh and when the tab regains focus, not only on login.
+// The app is loaded once per user; a repeat event for the same user changes nothing.
+let shownUserId  = null;
+let recoveryMode = false;   // signed in through a reset link, waiting for the new password
+function handleSession(session) {
+  currentUser = session?.user || null;
+  if (!currentUser) {
+    shownUserId = null; portfolios = []; activePortfolioId = null;
+    if (recoveryMode) hideRecoveryForm();
+    showAuthScreen();
+  } else if (!recoveryMode && currentUser.id !== shownUserId) {
+    showApp();
+  }
 }
 
 function showAuthScreen() {
@@ -59,14 +70,17 @@ function resetTurnstile() {
 }
 
 async function showApp() {
-  // 3D intro (first visit only). Idempotent: showApp() also runs on every auth event.
+  const uid = shownUserId = currentUser.id;
+  // 3D intro (first visit only). Idempotent: showApp() runs again after a new login or a failed load.
   if (window.ScrollyIntro) window.ScrollyIntro.prepare();
   document.getElementById('authScreen').style.display = 'none';
   document.getElementById('appWrapper').style.display  = 'block';
   document.getElementById('userEmail').textContent = currentUser.email;
   showLoading(true);
-  await loadAllData();
+  const loaded = await loadAllData();
   showLoading(false);
+  if (shownUserId !== uid) return;      // logged out or switched account while loading
+  if (!loaded) shownUserId = null;      // let the next auth event try again
   initAppListeners();
   renderPortfolioTabs();
   render();
@@ -104,8 +118,7 @@ async function login() {
 }
 
 async function logout() {
-  await sb.auth.signOut();
-  portfolios = []; activePortfolioId = null;
+  await sb.auth.signOut();   // handleSession() clears the state and shows the login screen
 }
 
 async function forgotPassword() {
@@ -114,10 +127,52 @@ async function forgotPassword() {
   const ts = checkTurnstile(); if (!ts.ok) return;
   if (!canSendEmail()) return;
   setAuthLoading(true);
-  const { error } = await sb.auth.resetPasswordForEmail(email, ts.token ? { captchaToken: ts.token } : undefined);
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: location.origin + location.pathname,   // must be listed in Supabase, Auth, URL Configuration
+    ...(ts.token && { captchaToken: ts.token }),
+  });
   setAuthLoading(false); resetTurnstile();
   if (error) { authError(error.message); return; }
   authSuccess(t('auth.okReset'));
+}
+
+// ─── NEW PASSWORD (after the reset link in the email) ─────────────────────────
+function showRecoveryForm() {
+  recoveryMode = true;
+  document.getElementById('authTitle').dataset.mode = 'recovery';
+  document.getElementById('authTitle').textContent  = t('auth.recoveryTitle');
+  document.getElementById('authForm').style.display     = 'none';
+  document.getElementById('recoveryForm').style.display = 'block';
+  document.getElementById('authMsg').style.display = 'none';
+  showAuthScreen();
+  document.getElementById('a-newpass').focus();
+}
+function hideRecoveryForm() {
+  recoveryMode = false;
+  document.getElementById('authTitle').dataset.mode = 'login';
+  document.getElementById('authTitle').textContent  = t('auth.loginTitle');
+  document.getElementById('authForm').style.display     = 'block';
+  document.getElementById('recoveryForm').style.display = 'none';
+  document.getElementById('a-newpass').value = ''; document.getElementById('a-newpass2').value = '';
+  document.getElementById('authMsg').style.display = 'none';
+}
+async function saveNewPassword() {
+  const btn = document.getElementById('btn-newpass');
+  if (btn.disabled) return;
+  const pass = document.getElementById('a-newpass').value;
+  if (pass.length < 6) { authError(t('auth.errPassLen')); return; }
+  if (pass !== document.getElementById('a-newpass2').value) { authError(t('auth.errPassMatch')); return; }
+  btn.disabled = true; btn.textContent = t('auth.loadingBtn');
+  const { error } = await sb.auth.updateUser({ password: pass });
+  btn.disabled = false; btn.textContent = t('auth.newPassBtn');
+  if (error) { authError(error.message); return; }
+  hideRecoveryForm();
+  toast(t('auth.okNewPass'));
+  if (currentUser) showApp();
+}
+// Leave without changing the password: the link already signed this browser in, so sign it out again
+async function cancelRecovery() {
+  await sb.auth.signOut({ scope: 'local' });
 }
 
 // ─── AUTH UI HELPERS ──────────────────────────────────────────────────────────
@@ -174,5 +229,8 @@ document.addEventListener('DOMContentLoaded', () => {
         isRegister ? register() : login();
       }
     });
+  });
+  ['a-newpass', 'a-newpass2'].forEach(id => {
+    document.getElementById(id)?.addEventListener('keydown', e => { if (e.key === 'Enter') saveNewPassword(); });
   });
 });

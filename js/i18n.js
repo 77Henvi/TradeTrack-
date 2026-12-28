@@ -46,6 +46,13 @@
       'auth.okSignup': 'สมัครสมาชิกสำเร็จ! ✓ กรุณาเช็ค email เพื่อยืนยัน',
       'auth.okReset': 'ส่งลิงก์รีเซ็ตรหัสผ่านไปที่ email แล้ว',
       'auth.waitCooldown': 'กรุณารออีก {s} วินาที',
+      'auth.recoveryTitle': 'ตั้งรหัสผ่านใหม่',
+      'auth.newPass': 'รหัสผ่านใหม่',
+      'auth.newPass2': 'ยืนยันรหัสผ่านใหม่',
+      'auth.newPassBtn': 'บันทึกรหัสผ่านใหม่',
+      'auth.errPassMatch': 'รหัสผ่านทั้งสองช่องไม่ตรงกัน',
+      'auth.errLink': 'ลิงก์ใช้ไม่ได้หรือหมดอายุแล้ว กรุณาขอลิงก์ใหม่',
+      'auth.okNewPass': 'เปลี่ยนรหัสผ่านแล้ว',
 
       // 3D Intro
       'intro.loading': 'กำลังโหลดอินโทร 3D',
@@ -131,6 +138,7 @@
       'equity.statTrades': 'จำนวนเทรด',
       'equity.growthTrend': 'แนวโน้มเติบโต',
       'equity.benchmarkBase': 'เงินทุนเริ่มต้น',
+      'equity.rangeStart': 'ยอดต้นช่วง',
       'equity.tooltipEquity': 'Equity',
 
       // Heatmap
@@ -267,6 +275,7 @@
       'mdl.above': 'สูงกว่า',
       'mdl.noPortfolio': 'ไม่มีพอร์ต กรุณาสร้างพอร์ตก่อน',
       'mdl.fillRequired': 'กรุณากรอกข้อมูลที่จำเป็นให้ครบ',
+      'mdl.errSize': 'Position size ต้องมากกว่า 0',
       'mdl.updated': 'อัปเดตออเดอร์แล้ว',
       'mdl.saved': 'บันทึกออเดอร์แล้ว',
       'mdl.confirmDelTrade': 'ต้องการลบออเดอร์นี้ใช่ไหม?',
@@ -319,6 +328,8 @@
       'imp.badMult': 'ค่า Multiplier ไม่ถูกต้อง "{val}"',
       'imp.warnAmbiguous': 'มี {n} วันที่ที่สลับวัน/เดือนได้ (เช่น 03/04/2024) ระบบอ่านเป็น {fmt}',
       'imp.warnWrongSL': 'มี {n} เทรดที่ SL อยู่ผิดฝั่งของ Entry จะนำเข้าโดยไม่คำนวณค่า R',
+      'imp.warnPresetMult': 'มี {n} เทรดที่ไม่มี multiplier ระบบใช้ contract size มาตรฐาน (คิด size เป็น lot)',
+      'imp.warnNoMult': 'ไม่รู้ contract size ของ {syms} ระบบใช้ multiplier = 1 ถ้า P&L ไม่ตรง ให้เพิ่มคอลัมน์ multiplier ในไฟล์',
       'imp.warnDups': 'พบ {n} เทรดที่ซ้ำกับรายการในพอร์ตนี้ การนำเข้าจะสร้างรายการซ้ำ',
       'imp.validDetected': 'พบ {n} เทรดที่ถูกต้อง',
       'imp.rowsSkipped': ' · ข้าม {n} แถว',
@@ -410,6 +421,13 @@
       'auth.okSignup': 'Account created. Check your email to confirm it.',
       'auth.okReset': 'Password reset link sent to your email.',
       'auth.waitCooldown': 'Please wait {s}s before trying again.',
+      'auth.recoveryTitle': 'SET NEW PASSWORD',
+      'auth.newPass': 'NEW PASSWORD',
+      'auth.newPass2': 'CONFIRM NEW PASSWORD',
+      'auth.newPassBtn': 'SAVE NEW PASSWORD',
+      'auth.errPassMatch': 'The two passwords do not match.',
+      'auth.errLink': 'This link is invalid or has expired. Request a new one.',
+      'auth.okNewPass': 'Password changed',
 
       // 3D Intro
       'intro.loading': 'Loading the intro',
@@ -494,7 +512,8 @@
       'equity.statMaxDD': 'MAX DRAWDOWN',
       'equity.statTrades': 'TRADES',
       'equity.growthTrend': 'Growth trend',
-      'equity.benchmarkBase': 'Benchmark base',
+      'equity.benchmarkBase': 'Starting balance',
+      'equity.rangeStart': 'Range start',
       'equity.tooltipEquity': 'Equity',
 
       // Heatmap
@@ -631,6 +650,7 @@
       'mdl.above': 'above',
       'mdl.noPortfolio': 'No portfolio. Create one first.',
       'mdl.fillRequired': 'Fill in all required fields',
+      'mdl.errSize': 'Position size must be greater than 0',
       'mdl.updated': 'Trade updated',
       'mdl.saved': 'Trade saved',
       'mdl.confirmDelTrade': 'Delete this trade?',
@@ -683,6 +703,8 @@
       'imp.badMult': 'invalid multiplier "{val}"',
       'imp.warnAmbiguous': '{n} date(s) were ambiguous (e.g. 03/04/2024) and read as {fmt}.',
       'imp.warnWrongSL': '{n} trade(s) have a stop loss on the wrong side of entry. They will import without an R value.',
+      'imp.warnPresetMult': '{n} trade(s) have no multiplier. The standard contract size is used (size read as lots).',
+      'imp.warnNoMult': 'Unknown contract size for {syms}, so multiplier = 1 is used. If P&L looks wrong, add a multiplier column.',
       'imp.warnDups': '{n} trade(s) look identical to trades already in this portfolio. Importing will create duplicates.',
       'imp.validDetected': '{n} valid trade(s) detected',
       'imp.rowsSkipped': ' · {n} row(s) skipped',
@@ -788,8 +810,8 @@
     // Sync Auth toggle text according to current mode
     const authTitle = document.getElementById('authTitle');
     if (authTitle) {
-      const isReg = authTitle.dataset.mode === 'register';
-      authTitle.textContent = t(isReg ? 'auth.registerTitle' : 'auth.loginTitle');
+      const mode = authTitle.dataset.mode, isReg = mode === 'register';
+      authTitle.textContent = t(mode === 'recovery' ? 'auth.recoveryTitle' : isReg ? 'auth.registerTitle' : 'auth.loginTitle');
       const tm = document.getElementById('authToggleMsg');
       const tl = document.getElementById('authToggleLink');
       if (tm) tm.textContent = t(isReg ? 'auth.hasAccount' : 'auth.noAccount');

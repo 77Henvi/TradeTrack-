@@ -1,12 +1,38 @@
 // ─── SUPABASE DATA LAYER ──────────────────────────────────────────────────────
+// Supabase returns at most 1,000 rows per request by default, without an error. Ask for the total too, and
+// page through the rest when the first answer is short. Steps by the rows received, so a lower server limit works.
+const TRADES_PAGE = 1000;
+async function fetchAllTrades() {
+  const first = await sb.from('trades').select('*', { count: 'exact' }).order('date', { ascending: true });
+  if (first.error) return first;
+  const total = first.count ?? first.data.length;
+  if (first.data.length >= total) return first;
+
+  // many trades share a date: without the id tie-break, pages could repeat or skip rows
+  const byId = new Map();
+  for (let from = 0; from < total;) {
+    const { data, error } = await sb.from('trades').select('*')
+      .order('date', { ascending: true }).order('id', { ascending: true })
+      .range(from, from + TRADES_PAGE - 1);
+    if (error) return { data: null, error };
+    if (!data.length) break;
+    data.forEach(tr => byId.set(tr.id, tr));
+    from += data.length;
+  }
+  // within one day, go back to the order the trades were logged in (when the table has created_at)
+  const data = [...byId.values()].sort((a, b) =>
+    a.date.localeCompare(b.date) || String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')));
+  return { data, error: null };
+}
+
+// Returns false when loading failed, so the caller can try again later
 async function loadAllData() {
   const { data: ports, error: pErr } = await sb
     .from('portfolios').select('*').order('created_at', { ascending: true });
-  if (pErr) { toast(t('db.errLoadPorts'), 'error'); return; }
+  if (pErr) { toast(t('db.errLoadPorts'), 'error'); return false; }
 
-  const { data: trades, error: tErr } = await sb
-    .from('trades').select('*').order('date', { ascending: true });
-  if (tErr) { toast(t('db.errLoadTrades'), 'error'); return; }
+  const { data: trades, error: tErr } = await fetchAllTrades();
+  if (tErr) { toast(t('db.errLoadTrades'), 'error'); return false; }
 
   portfolios = (ports || []).map(p => ({
     ...p,
@@ -21,6 +47,7 @@ async function loadAllData() {
     activePortfolioId = savedId && portfolios.find(p => p.id === savedId)
       ? savedId : portfolios[0].id;
   }
+  return true;
 }
 
 // ─── PORTFOLIO CRUD ───────────────────────────────────────────────────────────

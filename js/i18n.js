@@ -51,6 +51,7 @@
       'auth.newPass2': 'ยืนยันรหัสผ่านใหม่',
       'auth.newPassBtn': 'บันทึกรหัสผ่านใหม่',
       'auth.errPassMatch': 'รหัสผ่านทั้งสองช่องไม่ตรงกัน',
+      'auth.errServer': 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่ภายหลัง',
       'auth.errLink': 'ลิงก์ใช้ไม่ได้หรือหมดอายุแล้ว กรุณาขอลิงก์ใหม่',
       'auth.okNewPass': 'เปลี่ยนรหัสผ่านแล้ว',
 
@@ -426,6 +427,7 @@
       'auth.newPass2': 'CONFIRM NEW PASSWORD',
       'auth.newPassBtn': 'SAVE NEW PASSWORD',
       'auth.errPassMatch': 'The two passwords do not match.',
+      'auth.errServer': 'Cannot reach the server. Please try again later.',
       'auth.errLink': 'This link is invalid or has expired. Request a new one.',
       'auth.okNewPass': 'Password changed',
 

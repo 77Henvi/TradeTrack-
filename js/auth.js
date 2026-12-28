@@ -1,13 +1,27 @@
 ﻿// ─── AUTH ─────────────────────────────────────────────────────────────────────
+const AUTH_WAIT_MS = 8000;
+// no network, or the Supabase project is paused, deleted or down
+const isServerDown = error => error?.name === 'AuthRetryableFetchError';
+const authErrorText = error => (isServerDown(error) ? t('auth.errServer') : error.message);
+
 async function initAuth() {
   const isIntroReq = new URLSearchParams(location.search).get('intro') === '1';
   if (isIntroReq && window.ScrollyIntro) {
     window.ScrollyIntro.prepare();
   }
 
-  const { data: { session } } = await sb.auth.getSession();
+  // With an expired saved login, Supabase retries for up to a minute when it can't be reached.
+  // Show the loader meanwhile, and the login form with an explanation if it takes too long.
+  showLoading(true);
+  const slow = setTimeout(() => { showLoading(false); showAuthScreen(); authError(t('auth.errServer')); }, AUTH_WAIT_MS);
+  const { data: { session }, error } = await sb.auth.getSession();
+  clearTimeout(slow);
+  showLoading(false);
+  document.getElementById('authMsg').style.display = 'none';
+
   if (IS_RECOVERY_LINK && session?.user) showRecoveryForm();   // came from the "reset password" email
   handleSession(session);
+  if (isServerDown(error)) authError(t('auth.errServer'));
   if (AUTH_LINK_ERROR && !session?.user) {
     authError(t('auth.errLink'));
     history.replaceState(null, '', location.pathname + location.search);   // don't repeat the message after a reload
@@ -102,7 +116,7 @@ async function register() {
   setAuthLoading(true);
   const { error } = await sb.auth.signUp({ email, password: pass, ...(ts.token && { options: { captchaToken: ts.token } }) });
   setAuthLoading(false); resetTurnstile();
-  if (error) { authError(error.message); return; }
+  if (error) { authError(authErrorText(error)); return; }
   authSuccess(t('auth.okSignup'));
 }
 
@@ -114,7 +128,7 @@ async function login() {
   setAuthLoading(true);
   const { error } = await sb.auth.signInWithPassword({ email, password: pass, ...(ts.token && { options: { captchaToken: ts.token } }) });
   setAuthLoading(false); resetTurnstile();
-  if (error) { authError(t('auth.errLogin')); return; }
+  if (error) { authError(t(isServerDown(error) ? 'auth.errServer' : 'auth.errLogin')); return; }
 }
 
 async function logout() {
@@ -132,7 +146,7 @@ async function forgotPassword() {
     ...(ts.token && { captchaToken: ts.token }),
   });
   setAuthLoading(false); resetTurnstile();
-  if (error) { authError(error.message); return; }
+  if (error) { authError(authErrorText(error)); return; }
   authSuccess(t('auth.okReset'));
 }
 
@@ -165,7 +179,7 @@ async function saveNewPassword() {
   btn.disabled = true; btn.textContent = t('auth.loadingBtn');
   const { error } = await sb.auth.updateUser({ password: pass });
   btn.disabled = false; btn.textContent = t('auth.newPassBtn');
-  if (error) { authError(error.message); return; }
+  if (error) { authError(authErrorText(error)); return; }
   hideRecoveryForm();
   toast(t('auth.okNewPass'));
   if (currentUser) showApp();

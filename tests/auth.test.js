@@ -83,3 +83,32 @@ test('the reset email points back to this page', async () => {
   await a.run('forgotPassword()');
   assert.equal(a.calls.reset.redirectTo, 'https://example.test/TrackTrade/');
 });
+
+test('server unreachable with a saved login: explains itself instead of a black page', async () => {
+  let answer;
+  const down = { name: 'AuthRetryableFetchError', message: 'Failed to fetch' };
+  const sb = { auth: {
+    getSession: () => new Promise(r => { answer = r; }), onAuthStateChange() {},
+    signInWithPassword: async () => ({ error: down }),
+  } };
+  const a = loadApp(['auth'], { sb });
+  a.ctx.setTimeout = fn => setTimeout(fn, 5);   // don't wait the real 8 seconds
+  const booting = a.run('initAuth()');
+  assert.equal(a.el('loadingOverlay').style.display, 'flex');
+
+  await new Promise(r => setTimeout(r, 30));
+  const explained = () => {
+    assert.equal(a.el('authScreen').style.display, 'flex');
+    assert.equal(a.el('loadingOverlay').style.display, 'none');
+    assert.equal(a.el('authMsg').style.display, 'block');
+    assert.equal(a.el('authMsg').textContent, a.run(`t('auth.errServer')`));
+  };
+  explained();
+  answer({ data: { session: null }, error: down }); await booting;
+  explained();
+
+  a.el('authMsg').textContent = '';
+  a.el('a-email').value = 'demo@example.test'; a.el('a-pass').value = 'abcdef';
+  await a.run('login()');   // must not blame the password
+  explained();
+});

@@ -48,10 +48,16 @@ Edit the sessions in `MARKET_SESSIONS` in `js/ticker.js`. Times there are in eac
 ### 3D intro
 
 - Plays after the first login. Replay it with `?intro=1`.
-- 9 linked, scroll-driven WebGL scenes, with a skip button and an `Esc` shortcut.
-- Win rate, profit factor and drawdown in the scenes come from your own trades. Sample numbers show until you have some.
-- Skipped when the browser asks for reduced motion or data saving.
-- `?q=0` to `?q=3` fixes the render quality. `?debug=1` exposes `window.__TT`.
+- 9 linked, scroll-driven WebGL scenes that follow one trade from the journal to the dashboard, with a skip button and an `Esc` shortcut. On wide screens, the marks on the right jump to a scene.
+- Win rate, profit factor, drawdown, the equity curve and the account cards come from your own trades. Sample numbers, labelled as samples, show until you have some.
+- The last scene lays out your real dashboard cards, then fades into the dashboard.
+- Skipped when the browser asks for reduced motion or data saving. If a library or the model cannot load, the dashboard opens without the intro.
+- Render quality drops by itself on slow devices. `?q=0` (best) to `?q=3` fixes it. `?debug=1` exposes `window.__TT`.
+- The models are in `assets/intro.glb`. To change them, edit `assets/src/build_models.py` and run it with Blender 5.3, then raise the `?v=` in `MODEL_URL` in `js/scrolly3d.js`:
+
+```
+blender --background --factory-startup --python assets/src/build_models.py -- assets/intro.glb
+```
 
 ### Interface
 
@@ -67,7 +73,7 @@ Edit the sessions in `MARKET_SESSIONS` in `js/ticker.js`. Times there are in eac
 | Frontend | HTML, CSS and JavaScript (ES6+), no framework or bundler |
 | Database and auth | [Supabase](https://supabase.com) (PostgreSQL, email and password login) |
 | Charts | Canvas API |
-| Intro | three.js (WebGL) |
+| Intro | three.js r128 (WebGL), Lenis, models made in Blender |
 | News | Finnhub economic calendar |
 | Hosting | GitHub Pages |
 
@@ -102,6 +108,7 @@ js/modal.js         Trade form, CSV import and export, Notion copy
 js/ui.js            Rendering for the equity curve, stats, table, heatmap and mobile tab bar
 js/i18n.js          Thai and English strings
 js/scrolly3d.js     3D intro
+assets/             3D models for the intro and the Blender script that builds them
 tests/              Automated tests
 docs/               Screenshots
 ```

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..800;1,14..32,400&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=4.3">
+  <link rel="stylesheet" href="style.css?v=4.4">
   <!-- Supabase SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.0/dist/umd/supabase.min.js"></script>
   <!-- Cloudflare Turnstile api.js is injected by js/auth.js only when ENABLE_TURNSTILE = true (js/config.js) -->
@@ -86,7 +86,7 @@
 
 <!-- ===== 3D SCROLLYTELLING INTRO ===== -->
 <!-- Hidden unless js/scrolly3d.js decides to play it (first visit, WebGL ok, motion allowed).
-     Chapter rail buttons are generated from CHAPTERS in scrolly3d.js. -->
+     Timing of each scene is in SCENES in scrolly3d.js. The chapter rail is generated from it. -->
 <div id="scrolly-container" class="scrolly-container" role="region" aria-label="TrackTrade introduction">
   <div class="scrolly-bg" aria-hidden="true"></div>
   <canvas id="webgl-canvas" aria-hidden="true"></canvas>
@@ -107,56 +107,56 @@
   <nav class="scrolly-chapters" id="scrolly-chapters" aria-label="Intro chapters"></nav>
   <div class="sr-only" id="scrolly-live" aria-live="polite"></div>
 
-  <!-- Story copy. Frames 2, 4, 6, 8, 9, 10, 12, 14 are purely visual beats. -->
+  <!-- Text pinned to 3D objects (entry, TP, win rate...). Filled by scrolly3d.js -->
+  <div class="scrolly-labels" id="scrolly-labels" aria-hidden="true"></div>
+
+  <!-- Story copy, one section per scene -->
   <div class="scrolly-sections">
     <section class="scrolly-frame" id="frame-1">
-      <h1 class="hero-title" data-i18n="intro.heroTitle">บันทึกเทรดของคุณ</h1>
-      <p class="hero-subtitle" data-i18n="intro.heroSub">บันทึกทุกออเดอร์ แล้วดู Win Rate, Profit Factor และ Drawdown</p>
-      <div class="scroll-indicator"><span data-i18n="intro.scroll">เลื่อนลงเพื่อเข้าสู่ระบบ</span><div class="scroll-chevron" aria-hidden="true">↓</div></div>
+      <h1 class="scrolly-title hero-title" data-i18n="intro.heroTitle">จากหนึ่งเทรด
+สู่ภาพทั้งพอร์ต</h1>
+      <p class="scrolly-desc" data-i18n="intro.heroSub">จดออเดอร์แรกของคุณ แล้วดูมันกลายเป็นสถิติที่ใช้ตัดสินใจได้จริง</p>
+      <div class="scroll-indicator"><i aria-hidden="true"></i><span data-i18n="intro.scroll">เลื่อนลงเพื่อเริ่ม</span></div>
+    </section>
+    <section class="scrolly-frame" id="frame-2">
+      <h2 class="scrolly-title" data-i18n="intro.ch1Title">เริ่มจากจด
+หนึ่งเทรด</h2>
+      <p class="scrolly-desc" data-i18n="intro.ch1Desc">บันทึก Entry, Exit, Size และเหตุผลที่เข้าเทรด</p>
     </section>
     <section class="scrolly-frame" id="frame-3">
-      <div class="scrolly-card">
-        <span class="badge-tag" data-i18n-html="intro.ch1Tag"><b>01</b>บันทึกเทรด</span>
-        <h2 data-i18n="intro.ch1Title">บันทึกทุกออเดอร์</h2>
-        <p data-i18n="intro.ch1Desc">บันทึก Entry, Exit, Size และเหตุผลที่เข้าเทรด</p>
-      </div>
+      <h2 class="scrolly-title" data-i18n="intro.ch2Title">กำหนดความเสี่ยง
+ก่อนเข้าออเดอร์</h2>
+      <p class="scrolly-desc" data-i18n="intro.ch2Desc">ใส่ SL และ TP แล้วฟอร์มจะแสดงตัวอย่าง P&amp;L ขณะกรอก และเก็บค่า R ให้</p>
+    </section>
+    <section class="scrolly-frame" id="frame-4">
+      <h2 class="scrolly-title" data-i18n="intro.ch3Title">วัดผลเทรดนั้น
+เป็นค่า R</h2>
+      <p class="scrolly-desc" data-i18n="intro.ch3Desc">R คือกำไรหรือขาดทุนหารด้วยจำนวนเงินที่เสี่ยง เทรดนี้เสี่ยง 1 ส่วน ได้กลับมา 1.8 ส่วน</p>
     </section>
     <section class="scrolly-frame" id="frame-5">
-      <div class="scrolly-card">
-        <span class="badge-tag" data-i18n-html="intro.ch2Tag"><b>02</b>บริหารความเสี่ยง</span>
-        <h2 data-i18n="intro.ch2Title">กำหนดความเสี่ยงก่อนเข้าออเดอร์</h2>
-        <p data-i18n="intro.ch2Desc">ใส่ SL และ TP ในทุกออเดอร์ ฟอร์มแสดงตัวอย่าง P&L ขณะกรอก และเก็บค่า R ให้</p>
-      </div>
+      <h2 class="scrolly-title" data-i18n="intro.ch4Title">ทุกเทรดต่อกัน
+เป็นเส้นเดียว</h2>
+      <p class="scrolly-desc" data-i18n="intro.ch4Desc">Equity Curve วาดจากเทรดทั้งหมดในพอร์ตที่คุณเลือก แท่งสีส้มคือช่วงที่กำไร</p>
+      <p class="scrolly-sample" data-i18n="intro.sample" hidden>ตัวเลขตัวอย่าง จะเปลี่ยนเป็นของคุณเมื่อบันทึกเทรดแรก</p>
+    </section>
+    <section class="scrolly-frame" id="frame-6">
+      <h2 class="scrolly-title" data-i18n="intro.ch5Title">อ่านสถิติ
+การเทรดของคุณ</h2>
+      <p class="scrolly-desc" data-i18n="intro.ch5Desc">Win Rate, Profit Factor และ Max Drawdown อัปเดตทุกครั้งที่บันทึก</p>
+      <p class="scrolly-sample" data-i18n="intro.sample" hidden>ตัวเลขตัวอย่าง จะเปลี่ยนเป็นของคุณเมื่อบันทึกเทรดแรก</p>
     </section>
     <section class="scrolly-frame" id="frame-7">
-      <div class="scrolly-card right">
-        <span class="badge-tag" data-i18n-html="intro.ch3Tag"><b>03</b>Asymmetric Returns</span>
-        <h2 data-i18n="intro.ch3Title">วัดผลแต่ละเทรดเป็นค่า R</h2>
-        <p data-i18n="intro.ch3Desc">R คือกำไรหรือขาดทุนหารด้วยจำนวนเงินที่เสี่ยง ทุกเทรดในสมุดบันทึกแสดงค่า R</p>
-      </div>
+      <h2 class="scrolly-title" data-i18n="intro.ch6Title">หนึ่งพอร์ต
+ต่อหนึ่งบัญชี</h2>
+      <p class="scrolly-desc" data-i18n="intro.ch6Desc">แยกบัญชีส่วนตัวกับ Prop Firm ออกจากกัน แต่ละพอร์ตมียอดเงินและเทรดของตัวเอง</p>
+      <p class="scrolly-sample" data-i18n="intro.sample" hidden>ตัวเลขตัวอย่าง จะเปลี่ยนเป็นของคุณเมื่อบันทึกเทรดแรก</p>
     </section>
-    <section class="scrolly-frame" id="frame-11">
-      <div class="scrolly-card">
-        <span class="badge-tag" data-i18n-html="intro.ch4Tag"><b>04</b>Audit การเทรด</span>
-        <h2 data-i18n="intro.ch4Title">อ่านสถิติการเทรดของคุณ</h2>
-        <p data-i18n="intro.ch4Desc">Win Rate, Profit Factor, R:R และ Max Drawdown อัปเดตทุกครั้งที่บันทึก</p>
-      </div>
+    <section class="scrolly-frame" id="frame-8">
+      <h2 class="scrolly-title" data-i18n="intro.ch7Title">ทุกอย่างอยู่ใน
+แดชบอร์ดเดียว</h2>
+      <p class="scrolly-desc" data-i18n="intro.ch7Desc">กราฟ ปฏิทินกำไรขาดทุน และออเดอร์ล่าสุด เลื่อนต่อเพื่อเข้าใช้งานได้เลย</p>
     </section>
-    <section class="scrolly-frame" id="frame-13">
-      <div class="scrolly-card right">
-        <span class="badge-tag" data-i18n-html="intro.ch5Tag"><b>05</b>จัดการหลายพอร์ต</span>
-        <h2 data-i18n="intro.ch5Title">หนึ่งพอร์ตต่อหนึ่งบัญชี</h2>
-        <p data-i18n="intro.ch5Desc">แยกแต่ละบัญชีเป็นพอร์ตของตัวเอง เช่น บัญชีส่วนตัวหรือ Prop Firm แต่ละพอร์ตมียอดเงินและเทรดของตัวเอง</p>
-      </div>
-    </section>
-    <section class="scrolly-frame" id="frame-15">
-      <div class="scrolly-card">
-        <span class="badge-tag" data-i18n-html="intro.ch6Tag"><b>06</b>ภาพรวมพอร์ต</span>
-        <h2 data-i18n="intro.ch6Title">ทุกอย่างอยู่ในแดชบอร์ดเดียว</h2>
-        <p data-i18n="intro.ch6Desc">กราฟ Equity Curve, ปฏิทิน Heatmap, สถิติ Streak และอันดับ Symbol อัปเดตทันทีที่คุณบันทึกออเดอร์</p>
-      </div>
-    </section>
-    <section class="scrolly-frame" id="frame-16">
+    <section class="scrolly-frame" id="frame-9">
       <button type="button" class="btn-enter" onclick="skipToDashboard()" data-i18n="intro.enter">เข้าสู่แดชบอร์ด</button>
     </section>
   </div>
@@ -958,14 +958,14 @@
 </div><!-- end #appWrapper -->
 
 <!-- ===== JS MODULES (load in dependency order) ===== -->
-<script src="js/i18n.js?v=3.2"></script>      <!-- TH / EN localization -->
+<script src="js/i18n.js?v=3.3"></script>      <!-- TH / EN localization -->
 <script src="js/config.js?v=3.1"></script>    <!-- state, helpers, Supabase init -->
 <script src="js/db.js?v=3.0"></script>        <!-- CRUD: portfolios + trades -->
 <script src="js/auth.js?v=3.2"></script>      <!-- login / register / logout -->
 <script src="js/portfolio.js?v=3.1"></script> <!-- portfolio tabs & modals -->
 <script src="js/ticker.js?v=3.4"></script>    <!-- ticker tape & settings -->
 <script src="js/modal.js?v=3.1"></script>     <!-- trade modal & export -->
-<script src="js/scrolly3d.js?v=4.0"></script> <!-- 3D intro (story mode) -->
+<script src="js/scrolly3d.js?v=5.0"></script> <!-- 3D intro (story mode) -->
 <script src="js/ui.js?v=4.5"></script>        <!-- render: equity, table, sidebar, heatmap -->
 
 <!-- BOOT -->

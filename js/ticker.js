@@ -16,26 +16,36 @@ function applyTickerStyles() {
 }
 applyTickerStyles();
 
-// ─── MARKET SESSIONS, เวลาไทย (GMT+7, ไม่มี DST) ───────────────────────────────
+// ─── MARKET SESSIONS ──────────────────────────────────────────────────────────
+// ตั้งเวลาเป็นเวลาท้องถิ่นของตลาด (tz) แล้วแปลงเป็นเวลาไทยตอนแสดงผล
+// London / New York มี DST แต่ไทยไม่มี เวลาไทยของตลาดจึงเลื่อน 1 ชั่วโมงระหว่างหน้าร้อนกับหน้าหนาว
 const TH_OFFSET_MIN = 7 * 60;
 const MARKET_SESSIONS = [
-  { name: 'LONDON',        start: '14:00', end: '17:00' },
-  { name: 'NY AM',         start: '20:30', end: '23:00' },
-  { name: 'NY LUNCH HOUR', start: '23:00', end: '01:00' },   // ข้ามเที่ยงคืน
-  { name: 'NY PM',         start: '01:00', end: '04:00' },
-  { name: 'ASIA',          start: '08:00', end: '12:00' },
+  { name: 'LONDON',        tz: 'Europe/London',    start: '08:00', end: '11:00' },
+  { name: 'NY AM',         tz: 'America/New_York', start: '09:30', end: '12:00' },
+  { name: 'NY LUNCH HOUR', tz: 'America/New_York', start: '12:00', end: '14:00' },
+  { name: 'NY PM',         tz: 'America/New_York', start: '14:00', end: '17:00' },
+  { name: 'ASIA',          tz: 'Asia/Bangkok',     start: '08:00', end: '12:00' },
 ];
 const toMin = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
-function thaiMinutesNow() {
-  const d = new Date();
+const fromMin = m => `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+// minutes a time zone is ahead of UTC at a given moment, DST included
+function tzOffsetMin(tz, d) {
+  const p = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+    .formatToParts(d).forEach(x => { p[x.type] = +x.value; });
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) / 60000 - Math.floor(d.getTime() / 60000);
+}
+function thaiMinutesNow(d = new Date()) {
   return (d.getUTCHours() * 60 + d.getUTCMinutes() + TH_OFFSET_MIN) % 1440;
 }
-function getMarketSessions() {
-  const now = thaiMinutesNow();
+function getMarketSessions(d = new Date()) {
+  const now = thaiMinutesNow(d);
   return MARKET_SESSIONS.map(s => {
-    const a = toMin(s.start), b = toMin(s.end);
+    const toThai = hm => (toMin(hm) - tzOffsetMin(s.tz, d) + TH_OFFSET_MIN + 1440) % 1440;
+    const a = toThai(s.start), b = toThai(s.end);
     const isOpen = a < b ? (now >= a && now < b) : (now >= a || now < b);   // handles 23:00 to 01:00
-    return { name: s.name, range: `${s.start} to ${s.end}`, status: isOpen ? 'OPEN' : 'CLOSED' };
+    return { name: s.name, range: `${fromMin(a)} to ${fromMin(b)}`, status: isOpen ? 'OPEN' : 'CLOSED' };
   });
 }
 
@@ -87,7 +97,7 @@ function buildForexTicker() {
       `<span class="chg ticker-status" style="color:${open ? 'var(--green)' : 'var(--muted)'}"><i class="ticker-dot${open ? ' on' : ''}"></i>${open ? 'OPEN' : 'CLOSED'}</span></span><span class="ticker-sep">|</span>`;
   }).join('');
   const newsHtml = cachedNews.map(n =>
-  `<span class="ticker-item"><span class="sym">${n.flag} ${n.event}</span><span style="color:var(--text);opacity:0.8;font-size:13px">${n.time}</span><span class="chg ${n.impact === 'HIGH' ? 'neg' : 'orange'}">${n.impact === 'HIGH' ? 'HIGH' : 'MEDIUM'}</span></span><span class="ticker-sep">|</span>`
+  `<span class="ticker-item"><span class="sym">${escHtml(n.flag)} ${escHtml(n.event)}</span><span style="color:var(--text);opacity:0.8;font-size:13px">${n.time}</span><span class="chg ${n.impact === 'HIGH' ? 'neg' : 'orange'}">${n.impact === 'HIGH' ? 'HIGH' : 'MEDIUM'}</span></span><span class="ticker-sep">|</span>`
   ).join('');
   const newsLabel = typeof t === 'function' ? t('tkr.upcomingNews') : 'UPCOMING NEWS';
   const fullHtml = sessionHtml + `<span class="ticker-item" style="color:var(--ticker-hl);font-family:var(--mono);letter-spacing:2px;font-size:12px;">${newsLabel}</span><span class="ticker-sep">|</span>` + newsHtml;
@@ -96,7 +106,7 @@ function buildForexTicker() {
   // status chips in the settings modal
   const dot = document.getElementById('tickerModalStatus'), tm = document.getElementById('tickerModalTime');
   if (dot) dot.style.background = sessions.some(s => s.status === 'OPEN') ? 'var(--green)' : 'var(--muted)';
-  if (tm) { const m = thaiMinutesNow(); tm.textContent = `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')} (GMT+7)`; }
+  if (tm) { const m = thaiMinutesNow(); tm.textContent = `${fromMin(m)} (GMT+7)`; }
 
   // Only touch the DOM when the content actually changed (session flips / news refresh)
   if (_tickerHtml === newHtml) return;
@@ -105,7 +115,10 @@ function buildForexTicker() {
 }
 let _tickerHtml = '';
 
+let tickerStarted = false;   // timers live for the whole page, logging in again must not add a second set
 async function startTickerRefresh() {
+  if (tickerStarted) return;
+  tickerStarted = true;
   await fetchEconomicCalendar();
   buildForexTicker();
   // sessions flip on :00 / :30, re-check every 30s (cheap: DOM is untouched unless something changed)

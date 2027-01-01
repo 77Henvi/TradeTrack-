@@ -1,6 +1,11 @@
 // ─── PORTFOLIO FUNCTIONS ──────────────────────────────────────────────────────
+let creatingPortfolio = false;   // a second click while the insert is in flight must not create a twin
 async function createPortfolio(name, balance) {
-  const p = await dbCreatePortfolio(name, balance); if (!p) return null;
+  if (creatingPortfolio) return null;
+  creatingPortfolio = true;
+  let p;
+  try { p = await dbCreatePortfolio(name, balance); } finally { creatingPortfolio = false; }
+  if (!p) return null;
   portfolios.push(p); activePortfolioId = p.id; saveActivePortfolio(); return p;
 }
 function switchPortfolio(id) {
@@ -92,10 +97,10 @@ function renderExtendedPortfolios() {
         </div>
         <div class="card-balance-block">
           <div class="card-balance-label">${t('acc.balanceLabel')}</div>
-          <div class="card-balance-val">$${fmtAbs(curBal, 2)}</div>
+          <div class="card-balance-val">${fmtMoney(curBal)}</div>
         </div>
         <div class="card-stats-grid">
-          <div class="cs-item"><span class="cs-label">${t('acc.netPnl')}</span> <span class="cs-val ${pnlSum >= 0 ? 'pos' : 'neg'}">${pnlSum >= 0 ? '+' : ''}$${fmtAbs(pnlSum)}</span></div>
+          <div class="cs-item"><span class="cs-label">${t('acc.netPnl')}</span> <span class="cs-val ${pnlSum >= 0 ? 'pos' : 'neg'}">${fmtMoney(pnlSum, 2, true)}</span></div>
           <div class="cs-item"><span class="cs-label">${t('acc.returnLbl')}</span> <span class="cs-val ${retPct >= 0 ? 'pos' : 'neg'}">${retPct >= 0 ? '+' : ''}${retPct.toFixed(2)}%</span></div>
           <div class="cs-item"><span class="cs-label">${t('acc.winRateLbl')}</span> <span class="cs-val">${wr}% ${t('acc.tradesCount', { n: pTrades.length })}</span></div>
         </div>

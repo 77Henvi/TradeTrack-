@@ -21,7 +21,8 @@ A trading journal that runs in the browser. It uses plain HTML, CSS and JavaScri
 - Percent return and running balance on every row.
 - Filter by direction or result, search by symbol, tag or note, and sort by any column.
 - 50 rows per page. On phones each trade shows as a card.
-- Import and export CSV. Copy the table for Notion.
+- Import and export CSV. Exported files keep stop loss, take profit and multiplier, so they import back without loss. Copy the table for Notion.
+- When an imported file has no `multiplier` column, XAUUSD, EURUSD, GBPUSD and NQ1! use their standard contract size and `size` is read as lots. Other symbols use 1, and the import dialog names them.
 
 ### Portfolios
 
@@ -30,24 +31,25 @@ A trading journal that runs in the browser. It uses plain HTML, CSS and JavaScri
 
 ### Ticker
 
-- Market sessions in Thailand time (GMT+7). A session is green while it is open.
+- Market sessions in Thailand time (GMT+7), adjusted for daylight saving time in London and New York. A session is green while it is open.
 - Upcoming high and medium impact news from Finnhub.
 - Scroll speed and highlight color are adjustable.
 
-| Session | Time |
-|---------|------|
-| London | 14:00 to 17:00 |
-| NY AM | 20:30 to 23:00 |
-| NY Lunch Hour | 23:00 to 01:00 |
-| NY PM | 01:00 to 04:00 |
-| Asia | 08:00 to 12:00 |
+| Session | Market time | Thailand, summer | Thailand, winter |
+|---------|-------------|------------------|------------------|
+| London | 08:00 to 11:00 | 14:00 to 17:00 | 15:00 to 18:00 |
+| NY AM | 09:30 to 12:00 | 20:30 to 23:00 | 21:30 to 00:00 |
+| NY Lunch Hour | 12:00 to 14:00 | 23:00 to 01:00 | 00:00 to 02:00 |
+| NY PM | 14:00 to 17:00 | 01:00 to 04:00 | 02:00 to 05:00 |
+| Asia | 08:00 to 12:00 (Thailand time) | 08:00 to 12:00 | 08:00 to 12:00 |
 
-Edit the times in `MARKET_SESSIONS` at the top of `js/ticker.js`.
+Edit the sessions in `MARKET_SESSIONS` in `js/ticker.js`. Times there are in each market's own time zone.
 
 ### 3D intro
 
-- Plays on the first visit. Replay it with `?intro=1`.
-- 16 scroll-driven WebGL scenes in six chapters, with a skip button and an `Esc` shortcut.
+- Plays after the first login. Replay it with `?intro=1`.
+- 9 linked, scroll-driven WebGL scenes, with a skip button and an `Esc` shortcut.
+- Win rate, profit factor and drawdown in the scenes come from your own trades. Sample numbers show until you have some.
 - Skipped when the browser asks for reduced motion or data saving.
 - `?q=0` to `?q=3` fixes the render quality. `?debug=1` exposes `window.__TT`.
 
@@ -75,7 +77,16 @@ Edit the times in `MARKET_SESSIONS` at the top of `js/ticker.js`.
 2. Turn on row level security for both tables, so each user reads only the rows with their own `user_id`.
 3. Put your Supabase URL and public key in `js/config.js`.
 4. Put your Finnhub key in `js/config.js`. Every visitor can read it, so use a key you can rotate.
-5. Serve the folder with any static server, for example `python3 -m http.server`.
+5. In Supabase, open Authentication, URL Configuration and add the address of the site to Redirect URLs. The reset-password email sends people back there to set a new password.
+6. Serve the folder with any static server, for example `python3 -m http.server`.
+
+## Tests
+
+The tests need Node.js 20 or newer and nothing else. They run the real scripts with a fake Supabase client, so they never touch your data.
+
+```
+node --test
+```
 
 ## Project structure
 
@@ -84,13 +95,14 @@ index.html          App shell and modal markup
 style.css           All styles, including the dark and light themes
 js/config.js        Supabase setup, global state and P&L helpers
 js/db.js            Create, read, update and delete for portfolios and trades
-js/auth.js          Login, registration, logout and email cooldown
+js/auth.js          Login, registration, password reset, logout and email cooldown
 js/portfolio.js     Portfolio tabs, settings and the welcome dialog
 js/ticker.js        Market sessions and news ticker
 js/modal.js         Trade form, CSV import and export, Notion copy
 js/ui.js            Rendering for the equity curve, stats, table, heatmap and mobile tab bar
 js/i18n.js          Thai and English strings
 js/scrolly3d.js     3D intro
+tests/              Automated tests
 docs/               Screenshots
 ```
 

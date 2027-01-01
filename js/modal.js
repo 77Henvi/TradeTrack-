@@ -187,7 +187,15 @@ function updatePreview() {
 }
 
 // ─── SAVE / DELETE TRADE ──────────────────────────────────────────────────────
+let savingTrade = false;   // a second click while the request is in flight must not save the trade twice
 async function saveTrade() {
+  if (savingTrade) return;
+  const btn = document.querySelector('#modalOverlay .modal-footer .btn-accent');
+  savingTrade = true; if (btn) btn.disabled = true;
+  try { await submitTrade(); }
+  finally { savingTrade = false; if (btn) btn.disabled = false; }
+}
+async function submitTrade() {
   const portfolio = getActivePortfolio();
   if (!portfolio) { toast(t('mdl.noPortfolio'), 'error'); return; }
 
@@ -205,6 +213,7 @@ async function saveTrade() {
   const account    = portfolio.balance || 0;
 
   if (!sym || !date || isNaN(entry) || isNaN(exit) || isNaN(size)) { toast(t('mdl.fillRequired'), 'error'); return; }
+  if (size <= 0) { toast(t('mdl.errSize'), 'error'); return; }   // direction comes from Long/Short, never from the sign
 
   // optional SL / TP to actual R
   const slVal = parseFloat(document.getElementById('f-sl')?.value);
@@ -375,7 +384,8 @@ function parseCSV(text) {
     if (+m[1] > 12) sawDayFirst = true; else if (+m[2] > 12) sawMonthFirst = true;
   });
   const dayFirst = !(sawMonthFirst && !sawDayFirst);
-  let ambiguous = 0, wrongSideSL = 0;
+  let ambiguous = 0, wrongSideSL = 0, presetMult = 0;
+  const unknownMult = new Set();
 
   rows.slice(1).forEach((r, k) => {
     const line = lines[k + 1], fail = reason => out.errors.push({ line, reason });
@@ -396,8 +406,12 @@ function parseCSV(text) {
 
     const sizeRaw = cell(r, 'size'), size = sizeRaw === '' ? 1 : parseCsvNum(sizeRaw);
     if (size === null || size <= 0) return fail(t('imp.badSize', { val: csvText(sizeRaw, 20) }));
-    const multRaw = cell(r, 'multiplier'), multiplier = multRaw === '' ? 1 : parseCsvNum(multRaw);
+    const multRaw = cell(r, 'multiplier'), preset = SYMBOL_PRESETS[sym];
+    const multiplier = multRaw === '' ? (preset ? preset.mult : 1) : parseCsvNum(multRaw);
     if (multiplier === null || multiplier <= 0) return fail(t('imp.badMult', { val: csvText(multRaw, 20) }));
+
+    // broker files rarely carry a contract size: use the same preset as the trade form, and say so
+    if (multRaw === '') { if (preset) presetMult++; else unknownMult.add(sym); }
 
     // brokers export 0 for "no SL / no TP"
     let sl = parseCsvNum(cell(r, 'stop_loss')); if (sl !== null && sl <= 0) sl = null;
@@ -419,6 +433,11 @@ function parseCSV(text) {
   });
 
   if (ambiguous) out.warnings.push(t('imp.warnAmbiguous', { n: ambiguous, fmt: dayFirst ? 'DD/MM/YYYY' : 'MM/DD/YYYY' }));
+  if (presetMult) out.warnings.push(t('imp.warnPresetMult', { n: presetMult }));
+  if (unknownMult.size) {
+    const syms = [...unknownMult];
+    out.warnings.push(t('imp.warnNoMult', { syms: syms.slice(0, 5).join(', ') + (syms.length > 5 ? '…' : '') }));
+  }
   if (wrongSideSL) out.warnings.push(t('imp.warnWrongSL', { n: wrongSideSL }));
   return out;
 }
@@ -560,14 +579,20 @@ async function executeImport(parsedTrades) {
 }
 
 // ─── EXPORT ───────────────────────────────────────────────────────────────────
-function exportCSV() {
-  const header = 'Date,Symbol,Direction,Entry,Exit,Size,Multiplier,PnL,PnL%,Setup,Tag';
-  const rows = getFiltered().map(tr => [
-    tr.date, tr.sym, tr.dir, tr.entry_price, tr.exit_price, tr.size, (tr.multiplier || 1),
+const csvQuote = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+// Every column parseCSV() needs to rebuild the trade, so export then import loses nothing (R is recalculated from SL)
+function buildCSV(trades) {
+  const header = 'Date,Symbol,Direction,Entry,Exit,Size,Multiplier,Stop Loss,Take Profit,R,PnL,PnL%,Setup,Tag';
+  const rows = trades.map(tr => [
+    tr.date, csvQuote(tr.sym), tr.dir, tr.entry_price, tr.exit_price, tr.size, (tr.multiplier || 1),
+    tr.stop_loss ?? '', tr.take_profit ?? '', tr.actual_r == null ? '' : Number(tr.actual_r).toFixed(2),
     pnl(tr).toFixed(2), pnlPct(tr).toFixed(2) + '%',
-    `"${(tr.note || '').replace(/"/g, '""')}"`, tr.tag || ''
+    csvQuote(tr.note), csvQuote(tr.tag)
   ].join(','));
-  const url = URL.createObjectURL(new Blob([header + '\n' + rows.join('\n')], { type: 'text/csv' }));
+  return header + '\n' + rows.join('\n');
+}
+function exportCSV() {
+  const url = URL.createObjectURL(new Blob([buildCSV(getFiltered())], { type: 'text/csv' }));
   const a = document.createElement('a');
   a.href = url; a.download = `${getActivePortfolio()?.name || 'tradelog'}_${new Date().toISOString().slice(0,10)}.csv`;
   a.click(); URL.revokeObjectURL(url); toast(t('csv.exported'));

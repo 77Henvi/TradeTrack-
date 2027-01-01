@@ -5,6 +5,11 @@ const SUPABASE_KEY = 'sb_publishable_9dNez8F0loJTUNq0_dLd3w_wqn8K_vQ';
 // AUTH & SECURITY
 const ENABLE_TURNSTILE = false; // Toggle to true once Cloudflare Turnstile sitekey is set in index.html
 
+// Supabase wipes the URL hash while createClient() starts up, so read the email-link result first.
+const AUTH_LINK = new URLSearchParams(location.hash.slice(1));
+const IS_RECOVERY_LINK = AUTH_LINK.get('type') === 'recovery';
+const AUTH_LINK_ERROR  = AUTH_LINK.get('error_code') || AUTH_LINK.get('error');
+
 const { createClient } = supabase;
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -66,6 +71,16 @@ function fmtNum(n, dec = 2) {
 }
 function fmtAbs(n, dec = 2) {
   return n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+// "$1,234.50" / "-$250.50", sign in front of the currency symbol. plus = also show "+" on gains
+function fmtMoney(n, dec = 2, plus = false) {
+  const abs = fmtAbs(Math.abs(n), dec), isZero = !/[1-9]/.test(abs);
+  return `${n < 0 && !isZero ? '-' : (plus ? '+' : '')}$${abs}`;
+}
+// Prices keep every decimal they were entered with (forex needs 5) and never carry a "+"
+function fmtPrice(n) {
+  const v = Number(n);
+  return n === null || n === undefined || n === '' || isNaN(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: 10 });
 }
 function toast(msg, type = 'success') {
   const el = document.getElementById('toast');

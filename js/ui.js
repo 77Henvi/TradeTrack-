@@ -104,7 +104,7 @@ function growBars(container, key) {
 function syncBalanceDisplays() {
   const port = getActivePortfolio(); if (!port) return;
   const s = portfolioStats(port), sign = s.ret >= 0 ? '+' : '';
-  const money = `$${fmtAbs(s.bal, 2)}`, pct = `${sign}${s.ret.toFixed(2)}%`;
+  const money = fmtMoney(s.bal), pct = `${sign}${s.ret.toFixed(2)}%`;
 
   const hero = document.getElementById('heroBalanceDisplay');
   setTextFlash(hero, money);
@@ -132,6 +132,22 @@ function render() {
   if (typeof window.ScrollyIntro?.refreshStats === 'function') window.ScrollyIntro.refreshStats();
 }
 
+// Balance before the first trade of the selected date range ("all" = the portfolio's starting balance)
+function rangeStartBalance() {
+  const start = dateFilterStart(), base = getActivePortfolio()?.balance || 0;
+  return start ? getActiveTrades().filter(tr => tr.date < start).reduce((s, tr) => s + pnl(tr), base) : base;
+}
+// Keep two chart labels at least `gap` px apart inside [min, max], without swapping their order
+function spreadPills(a, b, min, max, gap = 42) {
+  const clamp = v => Math.min(max, Math.max(min, v));
+  let hi = clamp(Math.min(a, b)), lo = clamp(Math.max(a, b));
+  if (lo - hi < gap) {
+    const mid = Math.min(max - gap / 2, Math.max(min + gap / 2, (hi + lo) / 2));
+    hi = mid - gap / 2; lo = mid + gap / 2;
+  }
+  return a <= b ? [hi, lo] : [lo, hi];
+}
+
 // ─── EQUITY CURVE (SMOOTH BEZIER SPLINE & HATCH SHADING) ─────────────────────
 function drawEquity() {
   const trades = getDateFilteredTrades(), canvas = document.getElementById('equityCanvas'); if (!canvas) return;
@@ -143,6 +159,8 @@ function drawEquity() {
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
   const isLight = document.documentElement.classList.contains('light');
+  // canvas can't read CSS variables, an unresolved var() makes it ignore the whole font declaration
+  const mono = getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || 'monospace';
   const sorted  = [...trades].sort((a, b) => a.date.localeCompare(b.date));
 
   resetEquityHover(); equityPoints = []; equityBase = null;
@@ -189,10 +207,11 @@ function drawEquity() {
     ctx.stroke();
 
     ctx.fillStyle = isLight ? '#475569' : '#cbd5e1';
-    ctx.font = '700 9.5px var(--mono)';
+    ctx.font = `700 9.5px ${mono}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const txt = Math.abs(val) >= 1000 ? `$${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}K` : `$${Math.round(val)}`;
+    const av = Math.abs(val), neg = Math.round(val) < 0 ? '-' : '';
+    const txt = av >= 1000 ? `${neg}$${(av / 1000).toFixed(av % 1000 === 0 ? 0 : 1)}K` : `${neg}$${Math.round(av)}`;
     ctx.fillText(txt, px + pw / 2, y);
   });
 
@@ -248,18 +267,17 @@ function drawEquity() {
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 
-  // 6. Secondary Smooth Benchmark Line (matching Image 2 gray curve)
-  const compPts = points.map((p, i) => {
-    const baselineY = ys(0) + (ys(points[i]) - ys(0)) * 0.45;
-    return { x: xs(i), y: baselineY };
-  });
+  // 6. Baseline: the balance this range started from (0 P&L). Above it = profit, below it = loss
+  const lastComp = { x: lastPt.x, y: ys(0) };
   ctx.beginPath();
-  traceSpline(ctx, compPts);
-  ctx.strokeStyle = isLight ? 'rgba(0, 0, 0, 0.22)' : 'rgba(148, 163, 184, 0.35)';
-  ctx.lineWidth = 2.5;
+  ctx.moveTo(pts[0].x, lastComp.y);
+  ctx.lineTo(lastComp.x, lastComp.y);
+  ctx.strokeStyle = isLight ? 'rgba(0, 0, 0, 0.28)' : 'rgba(148, 163, 184, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([6, 5]);
   ctx.stroke();
+  ctx.setLineDash([]);
 
-  const lastComp = compPts[compPts.length - 1];
   ctx.beginPath();
   ctx.arc(lastComp.x, lastComp.y, 4, 0, Math.PI * 2);
   ctx.fillStyle = isLight ? '#94a3b8' : '#64748b';
@@ -307,11 +325,12 @@ function drawEquity() {
 
   if (W > 560) {
     const pillX = Math.min(W - 134, lastPt.x + 14);
-    const topPillY = Math.max(padTop - 8, lastPt.y - 14);
-    
+    // each pill follows its own line; push them apart when the two lines end close together
+    const [topPillY, btmPillY] = spreadPills(lastPt.y - 12, lastComp.y - 12, padTop - 8, H - 28);
+
     // Top Callout Pill
     ctx.fillStyle = isLight ? '#64748b' : '#94a3b8';
-    ctx.font = '600 8.5px var(--mono)';
+    ctx.font = `600 8.5px ${mono}`;
     ctx.textAlign = 'left';
     ctx.fillText(t('equity.growthTrend'), pillX, topPillY - 5);
 
@@ -331,15 +350,14 @@ function drawEquity() {
     ctx.fill();
 
     ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
-    ctx.font = '800 10.5px var(--mono)';
+    ctx.font = `800 10.5px ${mono}`;
     ctx.textAlign = 'left';
-    ctx.fillText(`${running >= 0 ? '+' : ''}$${fmtAbs(running)}`, pillX + 20, topPillY + pillH / 2 + 3);
+    ctx.fillText(fmtMoney(running, 2, true), pillX + 20, topPillY + pillH / 2 + 3);
 
     // Bottom Comparison Pill
-    const btmPillY = Math.min(H - padBottom, lastComp.y + 4);
     ctx.fillStyle = isLight ? '#64748b' : '#94a3b8';
-    ctx.font = '600 8.5px var(--mono)';
-    ctx.fillText(t('equity.benchmarkBase'), pillX, btmPillY - 5);
+    ctx.font = `600 8.5px ${mono}`;
+    ctx.fillText(t(currentDateFilter === 'all' ? 'equity.benchmarkBase' : 'equity.rangeStart'), pillX, btmPillY - 5);
 
     ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(18, 22, 32, 0.88)';
     ctx.strokeStyle = isLight ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.12)';
@@ -354,11 +372,9 @@ function drawEquity() {
     ctx.fillStyle = '#64748b';
     ctx.fill();
 
-    const port = getActivePortfolio();
-    const baseBal = port?.balance || 5000;
     ctx.fillStyle = isLight ? '#0f172a' : '#ffffff';
-    ctx.font = '800 10.5px var(--mono)';
-    ctx.fillText(`$${fmtAbs(baseBal)}`, pillX + 20, btmPillY + pillH / 2 + 3);
+    ctx.font = `800 10.5px ${mono}`;
+    ctx.fillText(fmtMoney(rangeStartBalance()), pillX + 20, btmPillY + pillH / 2 + 3);
   }
 
   // Hover Overlay Geometry
@@ -475,7 +491,7 @@ function showEquityTooltip(idx) {
   tip.innerHTML =
     `<div style="font-weight:700;color:var(--text);">${escHtml(tr.date)} · ${escHtml(tr.sym)} <span class="dir-tag ${tr.dir === 'Long' ? 'long' : 'short'}">${escHtml(tr.dir)}</span></div>` +
     `<div style="margin-top:4px;color:${v >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtNum(v)} ${rText}</div>` +
-    `<div style="color:var(--muted);font-size:10px;margin-top:2px;">${t('equity.tooltipEquity')}: ${p.equity < 0 ? '-' : ''}$${fmtAbs(Math.abs(p.equity))}</div>`;
+    `<div style="color:var(--muted);font-size:10px;margin-top:2px;">${t('equity.tooltipEquity')}: ${fmtMoney(p.equity)}</div>`;
   tip.style.display = 'block';
 }
 function positionEquityTooltip(mx, my, canvas) {
@@ -654,14 +670,14 @@ function renderTable() {
     const balColor  = curBal >= startBal ? 'var(--green)' : 'var(--red)';
     const multStr   = (tr.multiplier && tr.multiplier !== 1) ? `<br><span style="font-size:9px;color:var(--muted)">x${tr.multiplier}</span>` : '';
     const balStr    = startBal > 0
-      ? `<br><span style="font-size:10px;color:${balColor}" title="${escHtml(t('trd.balAfterTitle'))}">$${fmtAbs(curBal, 0)}</span>`
+      ? `<br><span style="font-size:10px;color:${balColor}" title="${escHtml(t('trd.balAfterTitle'))}">${fmtMoney(curBal, 0)}</span>`
       : '';
     return `<tr class="row-enter ${win ? 'row-win' : 'row-loss'}" style="animation-delay:${idx * 0.02}s">
       <td style="font-family:var(--mono);font-size:11px;color:var(--muted)">${escHtml(tr.date)}</td>
       <td style="font-weight:700;letter-spacing:1px;font-family:var(--mono)">${escHtml(tr.sym)}</td>
       <td><span class="dir-tag ${tr.dir === 'Long' ? 'long' : 'short'}">${tr.dir === 'Long' ? '▲' : '▼'} ${escHtml(String(tr.dir).toUpperCase())}</span></td>
-      <td style="font-family:var(--mono);font-size:12px">${tr.entry_price.toLocaleString()}</td>
-      <td style="font-family:var(--mono);font-size:12px">${tr.exit_price.toLocaleString()}</td>
+      <td style="font-family:var(--mono);font-size:12px">${fmtPrice(tr.entry_price)}</td>
+      <td style="font-family:var(--mono);font-size:12px">${fmtPrice(tr.exit_price)}</td>
       <td style="font-family:var(--mono);font-size:12px">${tr.size}${multStr}</td>
       <td><span class="pnl-cell ${win ? 'pos' : 'neg'}">${fmtNum(p)}</span></td>
       <td style="font-family:var(--mono);font-size:11px;color:${win ? 'var(--green)' : 'var(--red)'}">${(pp >= 0 ? '+' : '') + pp.toFixed(2)}%${balStr}</td>
@@ -1066,8 +1082,8 @@ function renderExtendedTradesTable() {
         <td style="font-family:var(--mono);font-size:11px;color:var(--muted)">${escHtml(tr.date)}</td>
         <td style="font-weight:800;font-size:13px">${escHtml(tr.sym)}</td>
         <td><span class="feed-dir-pill ${tr.dir === 'Long' ? 'long' : 'short'}">${tr.dir === 'Long' ? '▲' : '▼'} ${escHtml(tr.dir.toUpperCase())}</span></td>
-        <td style="font-family:var(--mono);">${fmtNum(tr.entry_price ?? tr.entry)}</td>
-        <td style="font-family:var(--mono);">${fmtNum(tr.exit_price ?? tr.exit)}</td>
+        <td style="font-family:var(--mono);">${fmtPrice(tr.entry_price ?? tr.entry)}</td>
+        <td style="font-family:var(--mono);">${fmtPrice(tr.exit_price ?? tr.exit)}</td>
         <td style="font-family:var(--mono);">${tr.size}</td>
         <td style="font-family:var(--mono);font-weight:800;" class="${win ? 'pos' : 'neg'}">${p >= 0 ? '+' : ''}${fmtAbs(p)} USD</td>
         <td style="font-family:var(--mono);" class="${p >= 0 ? 'pos' : 'neg'}">${pnlPct(tr).toFixed(2)}%</td>
@@ -1146,10 +1162,10 @@ function openTradeDetails(tradeId) {
   };
   setEl('dtlDate', tr.date);
   setEl('dtlSize', `${tr.size} ${t('trd.units')}`);
-  setEl('dtlEntry', fmtNum(tr.entry_price ?? tr.entry));
-  setEl('dtlExit', fmtNum(tr.exit_price ?? tr.exit));
-  setEl('dtlSl', (tr.stop_loss ?? tr.sl) ? fmtNum(tr.stop_loss ?? tr.sl) : t('common.none'));
-  setEl('dtlTp', (tr.take_profit ?? tr.tp) ? fmtNum(tr.take_profit ?? tr.tp) : t('common.none'));
+  setEl('dtlEntry', fmtPrice(tr.entry_price ?? tr.entry));
+  setEl('dtlExit', fmtPrice(tr.exit_price ?? tr.exit));
+  setEl('dtlSl', (tr.stop_loss ?? tr.sl) ? fmtPrice(tr.stop_loss ?? tr.sl) : t('common.none'));
+  setEl('dtlTp', (tr.take_profit ?? tr.tp) ? fmtPrice(tr.take_profit ?? tr.tp) : t('common.none'));
   setEl('dtlR', tr.actual_r != null ? `${Number(tr.actual_r).toFixed(2)}R` : '—');
   setEl('dtlTag', tr.tag || t('trd.noTag'));
   setEl('dtlNote', tr.note ? tr.note : t('trd.noNote'));
